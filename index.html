@@ -99,7 +99,7 @@ const soldEl=()=>`<span class="sold">${flower}<b>Sold</b></span>`;
 
 const pages=document.getElementById('pages');
 pages.innerHTML=[1,2,3,4,5,6,7].map(n=>`<section class="sheet" id="page-${n}" aria-label="Catalogue page ${n}">
-  <img src="pages/page-${n}.jpg" alt="Catalogue page ${n}" ${n>1?'loading="lazy"':''} width="910" height="1287">
+  <img src="page-${n}.jpg" alt="Catalogue page ${n}" ${n>1?'loading="lazy"':''} width="910" height="1287">
   <span class="pnum">${n} / 7</span>
   ${(CARDS[n]||[]).map(([id,x,y,w,h])=>`<div class="card" data-id="${id}" role="img" aria-label="${label(id)}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"></div>`).join('')}
 </section>`).join('');

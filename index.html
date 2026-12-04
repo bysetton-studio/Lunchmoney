@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lunch Money Catalogue</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, handmade, a little playful — a craft market stall.
+   IDEA: the printed catalogue itself, page after page on a linen table.
+   PICTURE: the catalogue pages, each a paper sheet you scroll through.
+   COLOUR and TYPE: linen ground, ink-blue from the cards, orange flower stickers; Fredoka + Nunito.
+   LAYOUT: slim header, centred stack of pages, floating tool bar for marking sold. */
+:root{color-scheme:light dark;--bg:light-dark(#ece6dc,#1b1e26);--ink:light-dark(#243a66,#dfe6f5);--paper:#fff;--blue:#405b8f;--orange:#ff8f1f;--muted:light-dark(#5d6a85,#a3aec4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.btn,.sold b{font-family:Fredoka,Nunito,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:clamp(24px,4vw,48px) max(5vw,16px) 8px;max-width:940px;margin:auto;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0;font-weight:700;text-wrap:balance}
+header p{margin:6px 0 0;color:var(--muted)}
+header a{color:inherit}
+</style>
+<header>
+  <div>
+    <h1>Lunch Money festive ornaments</h1>
+    <p>Handmade porcelain. Order at <a href="mailto:lunchmoneyhello@gmail.com">lunchmoneyhello@gmail.com</a></p>
+  </div>
+  <p id="count"></p>
+</header>
+
+<style>
+main{max-width:940px;margin:auto;padding:16px max(5vw,16px) 140px;display:grid;gap:clamp(20px,4vw,40px)}
+.sheet{position:relative;background:var(--paper);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.08),0 12px 32px -12px rgba(30,40,70,.35);overflow:hidden;scroll-margin-top:16px}
+.sheet img{display:block;width:100%;height:auto;aspect-ratio:595.5/842.25}
+.pnum{position:absolute;top:1.2%;left:2%;font:600 clamp(11px,1.6vw,14px)/1 Nunito,sans-serif;color:#7a8299}
+
+/* product card hotspot: positioned in % of the page, so it scales with the page */
+.card{position:absolute;container-type:size;border-radius:4px}
+
+/* the SOLD element — sized from the card's own size (cqw/cqh), so it stays on the card at any width */
+.sold{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;background:rgba(255,255,255,.35);border-radius:4px;animation:pop .25s ease-out}
+.sold svg{width:min(92cqw,78cqh);height:auto;transform:rotate(-12deg);filter:drop-shadow(0 .8cqw 1.4cqw rgba(0,0,0,.25))}
+.sold b{position:absolute;color:#fff;font-weight:700;font-size:min(20cqw,17cqh);letter-spacing:.02em;transform:rotate(-12deg);text-shadow:0 .4cqw 0 rgba(0,0,0,.12)}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+</style>
+<main id="pages"></main>
+
+<style>
+.bar{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:nowrap;gap:6px;align-items:center;justify-content:center;background:var(--blue);color:#fff;padding:8px;border-radius:999px;box-shadow:0 10px 30px -8px rgba(20,30,60,.5);width:max-content;max-width:calc(100vw - 24px)}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;border:0;font-size:16px;font-weight:600;cursor:pointer;background:rgba(255,255,255,.14);color:#fff}
+.btn.on{background:var(--orange)}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.hint{font-size:14px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:10px;height:10px;border-radius:50%;background:#ccc;margin-left:10px;flex:none}.dot.live{background:#7ee08a}.dot.off{background:#ffb347}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#243a66;color:#fff;padding:8px 14px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+</style>
+<div class="bar" role="status" aria-live="polite">
+  <span class="dot" id="dot"></span><span class="hint" id="status">Loading stock…</span>
+  <button class="btn" id="refresh">Refresh</button>
+</div>
+
+<script>
+{
+// Card boxes are % of the page (left, top, width, height), measured from the PDF.
+const CARDS={"2":[["A1",2.31,10.21,18.14,17.33],["A2",21.92,10.21,18.14,17.33],["A3",41.58,10.21,18.14,17.33],["A4",60.39,10.21,18.14,17.33],["A5",77.78,10.21,18.14,17.33],["A6",2.31,27.87,18.14,17.33],["A7",21.93,27.87,18.14,17.33],["A8",41.58,27.87,18.14,17.33],["A9",60.4,27.87,18.14,17.33],["A10",77.32,27.87,18.14,17.33],["A11",1.84,45.83,18.14,17.33],["A12",21.46,45.83,18.14,17.33],["A13",41.11,45.83,18.14,17.33],["A14",58.89,45.83,18.14,17.33],["A15",77.31,45.83,18.14,17.33],["A16",4.2,65.06,19.31,19.0],["A17",23.85,65.06,19.82,19.0],["A18",47.02,64.71,24.35,13.06],["A19",72.21,64.71,24.85,13.3]],"3":[["B1",0.94,13.81,18.81,17.81],["B2",20.45,13.81,18.81,17.81],["B3",40.37,13.81,18.81,17.81],["B4",60.32,13.81,18.81,17.81],["B5",79.38,13.81,18.81,17.81],["B6",0.94,33.29,18.81,17.81],["B7",21.28,33.29,18.81,17.81],["B8",41.25,33.29,18.81,17.81],["B9",60.32,33.29,18.81,17.81],["B10",79.94,33.2,18.81,17.81],["B11",0.61,52.0,18.81,17.81],["B12",20.96,52.0,18.81,17.81],["B13",40.92,52.0,18.81,17.81],["B14",59.99,52.0,18.81,17.81],["B15",79.94,52.01,18.81,17.81]],"4":[["C1",7.83,6.29,26.87,26.12],["C2",37.94,6.62,26.87,26.12],["C3",65.59,6.96,26.87,26.12],["C4",9.82,33.81,26.87,26.12],["C5",37.94,33.81,26.87,26.12],["C6",66.07,33.81,26.87,26.12],["C7",9.82,61.78,26.87,26.12],["C8",37.94,61.78,26.87,26.12],["C9",66.07,61.78,26.87,26.12]],"5":[["D1",1.38,13.29,18.81,17.81],["D2",20.71,13.29,18.81,17.81],["D3",39.15,13.29,18.81,17.81],["D4",59.34,13.29,18.81,17.81],["D5",79.09,13.29,18.81,17.81],["D8",41.65,33.48,18.81,17.81],["D6",1.39,32.73,18.81,17.81],["D7",21.13,32.73,18.81,17.81],["D9",58.93,33.02,18.81,17.81],["D10",78.77,32.93,18.81,17.81],["D11",1.06,51.57,18.81,17.81],["D12",20.8,51.57,18.81,17.81],["D13",38.82,51.57,18.81,17.81],["D14",58.6,51.57,18.81,17.81],["D15",77.92,51.57,18.81,17.81]],"6":[["E1",17.12,15.37,32.91,31.11],["E2",51.74,15.37,32.91,31.11],["E3",17.12,47.68,32.91,31.11],["E4",51.74,47.68,32.91,31.11]],"7":[["F1",6.72,12.7,38.29,36.81],["F2",47.69,12.7,38.29,36.81],["G3",9.24,58.65,26.87,27.55],["G4a",36.61,58.65,27.2,27.55],["G4b",64.32,58.65,27.2,27.55]]};
+// ---- Google Sheets integration ----------------------------------------
+// The sheet must be shared as "Anyone with the link can view".
+// Columns used: Code (A1, B4, G4a …) and Sold (TRUE / Yes / x / Sold = sold).
+const SHEET_ID="1zo_xAwwxZLSJMn9ePCIzNVApoWXwuaB2kScFR-Ln0kk";
+const SHEET_URL=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=1`;
+const REFRESH_MS=60000;
+// Shown if the sheet can't be reached (offline, or a host that blocks requests).
+const FALLBACK_SOLD=["B4","B5"];
+const label=id=>id.replace(/[ab]$/,"");
+const isSold=v=>/^(true|yes|y|x|sold|1|✓)$/i.test(String(v).trim());
+
+// small CSV parser (handles quoted cells)
+const parseCSV=t=>{const rows=[];let row=[],cell="",q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch=='"'){if(t[i+1]=='"'){cell+='"';i++}else q=false}else cell+=ch}
+    else if(ch=='"')q=true;else if(ch==','){row.push(cell);cell=""}
+    else if(ch=='\n'){row.push(cell);rows.push(row);row=[];cell=""}else if(ch!='\r')cell+=ch}
+  if(cell||row.length){row.push(cell);rows.push(row)}return rows};
+
+let sold=new Set(FALLBACK_SOLD);
+const flower='<svg viewBox="-50 -50 100 100" aria-hidden="true">'+
+  [0,72,144,216,288].map(a=>`<ellipse cx="0" cy="-24" rx="19" ry="25" fill="#ff8f1f" transform="rotate(${a})"/>`).join('')+
+  '<circle r="22" fill="#ff8f1f"/><circle cx="6" cy="12" r="5.5" fill="#ff5f5f"/></svg>';
+const soldEl=()=>`<span class="sold">${flower}<b>Sold</b></span>`;
+
+const pages=document.getElementById('pages');
+pages.innerHTML=[1,2,3,4,5,6,7].map(n=>`<section class="sheet" id="page-${n}" aria-label="Catalogue page ${n}">
+  <img src="pages/page-${n}.jpg" alt="Catalogue page ${n}" ${n>1?'loading="lazy"':''} width="910" height="1287">
+  <span class="pnum">${n} / 7</span>
+  ${(CARDS[n]||[]).map(([id,x,y,w,h])=>`<div class="card" data-id="${id}" role="img" aria-label="${label(id)}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"></div>`).join('')}
+</section>`).join('');
+
+const cards=[...document.querySelectorAll('.card')];
+const render=()=>{
+  for(const c of cards){
+    const on=sold.has(c.dataset.id), has=c.querySelector('.sold');
+    if(on&&!has)c.insertAdjacentHTML('beforeend',soldEl());
+    if(!on&&has)has.remove();
+    c.setAttribute('aria-label',label(c.dataset.id)+(on?' — sold':' — available'));
+  }
+  const n=cards.filter(c=>!sold.has(c.dataset.id)).length;
+  document.getElementById('count').textContent=`${n} of ${cards.length} available`;
+};
+const status=(t,cls)=>{document.getElementById('status').textContent=t;document.getElementById('dot').className='dot '+cls};
+
+async function load(){
+  try{
+    const r=await fetch(SHEET_URL+'&_='+Date.now(),{cache:'no-store'});
+    if(!r.ok)throw new Error(r.status);
+    const rows=parseCSV(await r.text());
+    const head=rows.shift().map(h=>h.trim().toLowerCase());
+    const ci=head.indexOf('code'), si=head.indexOf('sold');
+    if(ci<0||si<0)throw new Error('Sheet needs Code and Sold columns');
+    sold=new Set(rows.filter(r=>isSold(r[si]??'')).map(r=>(r[ci]||'').trim()));
+    render();
+    status('Live stock · updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),'live');
+  }catch(e){
+    render();
+    status("Couldn't reach the stock sheet — showing saved list",'off');
+  }
+}
+render();load();
+setInterval(load,REFRESH_MS);
+document.getElementById('refresh').addEventListener('click',load);
+}
+</script>
+</body>
+</html>

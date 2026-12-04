@@ -11,7 +11,7 @@
    IDEA: the printed catalogue itself, page after page on a linen table.
    PICTURE: the catalogue pages, each a paper sheet you scroll through.
    COLOUR and TYPE: linen ground, ink-blue from the cards, orange flower stickers; Fredoka + Nunito.
-   LAYOUT: slim header, centred stack of pages, floating tool bar for marking sold. */
+   LAYOUT: slim header, centred stack of pages, tap a card to order. */
 :root{color-scheme:light dark;--bg:light-dark(#ece6dc,#1b1e26);--ink:light-dark(#243a66,#dfe6f5);--paper:#fff;--blue:#405b8f;--orange:#ff8f1f;--muted:light-dark(#5d6a85,#a3aec4)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -37,13 +37,15 @@ header a{color:inherit}
 </header>
 
 <style>
-main{max-width:940px;margin:auto;padding:16px max(5vw,16px) 140px;display:grid;gap:clamp(20px,4vw,40px)}
+main{max-width:940px;margin:auto;padding:16px max(5vw,16px) 48px;display:grid;gap:clamp(20px,4vw,40px)}
 .sheet{position:relative;background:var(--paper);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.08),0 12px 32px -12px rgba(30,40,70,.35);overflow:hidden;scroll-margin-top:16px}
 .sheet img{display:block;width:100%;height:auto;aspect-ratio:595.5/842.25}
 .pnum{position:absolute;top:1.2%;left:2%;font:600 clamp(11px,1.6vw,14px)/1 Nunito,sans-serif;color:#7a8299}
 
 /* product card hotspot: positioned in % of the page, so it scales with the page */
-.card{position:absolute;container-type:size;border-radius:4px}
+.card{position:absolute;container-type:size;border-radius:4px;border:0;padding:0;background:none;cursor:pointer;transition:background .15s}
+.card:hover{background:rgba(255,143,31,.14)}
+.card:focus-visible{outline:3px solid var(--orange);outline-offset:-3px}
 
 /* the SOLD element — sized from the card's own size (cqw/cqh), so it stays on the card at any width */
 .sold{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;background:rgba(255,255,255,.35);border-radius:4px;animation:pop .25s ease-out}
@@ -54,19 +56,55 @@ main{max-width:940px;margin:auto;padding:16px max(5vw,16px) 140px;display:grid;g
 <main id="pages"></main>
 
 <style>
-.bar{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:nowrap;gap:6px;align-items:center;justify-content:center;background:var(--blue);color:#fff;padding:8px;border-radius:999px;box-shadow:0 10px 30px -8px rgba(20,30,60,.5);width:max-content;max-width:calc(100vw - 24px)}
-.btn{min-height:44px;padding:0 18px;border-radius:999px;border:0;font-size:16px;font-weight:600;cursor:pointer;background:rgba(255,255,255,.14);color:#fff}
-.btn.on{background:var(--orange)}
-.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.hint{font-size:14px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dot{width:10px;height:10px;border-radius:50%;background:#ccc;margin-left:10px;flex:none}.dot.live{background:#7ee08a}.dot.off{background:#ffb347}
+dialog{border:0;padding:0;border-radius:18px;width:min(380px,calc(100vw - 32px));background:#fff;color:#243a66;box-shadow:0 24px 60px -12px rgba(20,30,60,.5)}
+dialog::backdrop{background:rgba(27,30,38,.55)}
+dialog[open]{animation:rise .2s ease-out}
+@keyframes rise{from{transform:translateY(16px);opacity:0}}
+.m-img{aspect-ratio:3/4;max-height:42vh;margin:16px auto 0;width:auto;border-radius:8px;background-repeat:no-repeat;background-color:#eee;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.m-body{padding:16px 20px 20px;text-align:center}
+.m-body h2{font-size:26px;line-height:1.1;margin:0 0 4px}
+.m-price{display:inline-block;background:#405b8f;color:#fff;font:600 18px Fredoka,sans-serif;border-radius:999px;padding:4px 14px;margin:4px 0 10px}
+.m-body p{margin:0 0 14px;font-size:16px}
+.m-mail{font-size:14px;color:#5d6a85;margin-top:-6px!important;overflow-wrap:anywhere}
+.m-actions{display:grid;gap:8px}
+.m-actions a,.m-actions button{min-height:48px;display:grid;place-items:center;border-radius:999px;font:600 17px Fredoka,sans-serif;text-decoration:none;border:0;cursor:pointer}
+.m-go{background:#ff8f1f;color:#fff}
+.m-no{background:#eef1f7;color:#243a66}
+.m-form{display:grid;gap:8px;text-align:left}
+.m-form label{font-weight:700;font-size:15px}
+.m-form input{min-height:48px;border:2px solid #c9d2e3;border-radius:12px;padding:0 14px;font:16px Nunito,sans-serif;color:#243a66;background:#fff}
+.m-form input:focus{outline:none;border-color:#405b8f}
+.m-err{color:#c0392b;font-size:14px;min-height:1em;margin:0!important}
+[hidden]{display:none!important}
+.m-actions a:focus-visible,.m-actions button:focus-visible{outline:3px solid #243a66;outline-offset:2px}
+</style>
+<dialog id="buy" aria-labelledby="m-title">
+  <div class="m-img" id="m-img" role="img" aria-label=""></div>
+  <div class="m-body">
+    <h2 id="m-title"></h2>
+    <div class="m-price" id="m-price"></div>
+    <p id="m-text"></p>
+    <div class="m-actions" id="m-step1">
+      <button type="button" class="m-go" id="m-go">Yes, I'd like to buy it</button>
+      <button type="button" class="m-no" id="m-no">Not now</button>
+    </div>
+    <form class="m-form" id="m-step2" hidden novalidate>
+      <label for="m-name">Your name</label>
+      <input id="m-name" name="name" autocomplete="name" maxlength="80">
+      <p class="m-err" id="m-err" aria-live="polite"></p>
+      <div class="m-actions">
+        <button type="submit" class="m-go">Open email</button>
+        <button type="button" class="m-no" id="m-back">Back</button>
+      </div>
+    </form>
+    <p class="m-mail" style="margin:12px 0 0">Or email <b>lunchmoneyhello@gmail.com</b></p>
+  </div>
+</dialog>
+
+<style>
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#243a66;color:#fff;padding:8px 14px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
 </style>
-<div class="bar" role="status" aria-live="polite">
-  <span class="dot" id="dot"></span><span class="hint" id="status">Loading stock…</span>
-  <button class="btn" id="refresh">Refresh</button>
-</div>
 
 <script>
 {
@@ -80,6 +118,10 @@ const SHEET_URL=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=
 const REFRESH_MS=60000;
 // Shown if the sheet can't be reached (offline, or a host that blocks requests).
 const FALLBACK_SOLD=["B4","B5"];
+const EMAIL="lunchmoneyhello@gmail.com";
+let PRICES={A:250,B:200,C:180,D:150,E:100,F:70,G:50};
+const priceOf=id=>prices[id]??PRICES[id[0]];
+let prices={};
 const label=id=>id.replace(/[ab]$/,"");
 const isSold=v=>/^(true|yes|y|x|sold|1|✓)$/i.test(String(v).trim());
 
@@ -101,7 +143,7 @@ const pages=document.getElementById('pages');
 pages.innerHTML=[1,2,3,4,5,6,7].map(n=>`<section class="sheet" id="page-${n}" aria-label="Catalogue page ${n}">
   <img src="page-${n}.jpg" alt="Catalogue page ${n}" ${n>1?'loading="lazy"':''} width="910" height="1287">
   <span class="pnum">${n} / 7</span>
-  ${(CARDS[n]||[]).map(([id,x,y,w,h])=>`<div class="card" data-id="${id}" role="img" aria-label="${label(id)}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"></div>`).join('')}
+  ${(CARDS[n]||[]).map(([id,x,y,w,h])=>`<button type="button" class="card" data-id="${id}" data-pg="${n}" aria-label="${label(id)}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"></button>`).join('')}
 </section>`).join('');
 
 const cards=[...document.querySelectorAll('.card')];
@@ -110,12 +152,12 @@ const render=()=>{
     const on=sold.has(c.dataset.id), has=c.querySelector('.sold');
     if(on&&!has)c.insertAdjacentHTML('beforeend',soldEl());
     if(!on&&has)has.remove();
-    c.setAttribute('aria-label',label(c.dataset.id)+(on?' — sold':' — available'));
+    c.setAttribute('aria-label',label(c.dataset.id)+(on?' — sold':' — available, tap to order'));
   }
   const n=cards.filter(c=>!sold.has(c.dataset.id)).length;
   document.getElementById('count').textContent=`${n} of ${cards.length} available`;
 };
-const status=(t,cls)=>{document.getElementById('status').textContent=t;document.getElementById('dot').className='dot '+cls};
+const status=()=>{};
 
 async function load(){
   try{
@@ -123,8 +165,9 @@ async function load(){
     if(!r.ok)throw new Error(r.status);
     const rows=parseCSV(await r.text());
     const head=rows.shift().map(h=>h.trim().toLowerCase());
-    const ci=head.indexOf('code'), si=head.indexOf('sold');
+    const ci=head.indexOf('code'), si=head.indexOf('sold'), pi=head.findIndex(h=>h.startsWith('price'));
     if(ci<0||si<0)throw new Error('Sheet needs Code and Sold columns');
+    if(pi>=0){prices={};for(const r of rows){const v=parseFloat(r[pi]);if(r[ci]&&!isNaN(v))prices[r[ci].trim()]=v}}
     sold=new Set(rows.filter(r=>isSold(r[si]??'')).map(r=>(r[ci]||'').trim()));
     render();
     status('Live stock · updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),'live');
@@ -135,7 +178,62 @@ async function load(){
 }
 render();load();
 setInterval(load,REFRESH_MS);
-document.getElementById('refresh').addEventListener('click',load);
+
+// ---- Order pop-up ----
+const dlg=document.getElementById('buy');
+const BOX=Object.fromEntries(Object.entries(CARDS).flatMap(([pg,l])=>l.map(([id,x,y,w,h])=>[id,{pg,x,y,w,h}])));
+pages.addEventListener('click',e=>{
+  const c=e.target.closest('.card');if(!c)return;
+  const id=c.dataset.id, name=label(id), p=priceOf(id), b=BOX[id], isS=sold.has(id);
+  const img=document.getElementById('m-img');
+  // crop the card out of its catalogue page
+  img.style.backgroundImage=`url(page-${b.pg}.jpg)`;
+  img.style.backgroundSize=`${100/b.w*100}% ${100/b.h*100}%`;
+  img.style.backgroundPosition=`${b.x/(100-b.w)*100}% ${b.y/(100-b.h)*100}%`;
+  img.style.aspectRatio=`${b.w*595.5} / ${b.h*842.25}`;
+  img.setAttribute('aria-label','Ornament '+name);
+  document.getElementById('m-title').textContent='Ornament '+name;
+  document.getElementById('m-price').textContent='R'+p;
+  current={name,p,isS};
+  showStep(1);
+  const go=document.getElementById('m-go');
+  if(isS){
+    document.getElementById('m-text').textContent='Sorry, this one has been sold. Want to ask about something similar?';
+    go.textContent='Ask about something similar';
+  }else{
+    document.getElementById('m-text').textContent='Would you like to send Lunch Money an email to buy this one?';
+    go.textContent="Yes, I'd like to buy it";
+  }
+  dlg.showModal();
+});
+let current=null;
+const step1=document.getElementById('m-step1'), step2=document.getElementById('m-step2'), nameIn=document.getElementById('m-name');
+function showStep(n){
+  step1.hidden=n!==1; step2.hidden=n!==2;
+  document.getElementById('m-err').textContent='';
+  if(n===2){
+    document.getElementById('m-text').textContent='What name should we put on the order?';
+    nameIn.value='';
+    setTimeout(()=>nameIn.focus(),50);
+  }
+}
+document.getElementById('m-go').addEventListener('click',()=>showStep(2));
+document.getElementById('m-back').addEventListener('click',()=>{showStep(1);document.getElementById('m-text').textContent=current.isS?'Sorry, this one has been sold. Want to ask about something similar?':'Would you like to send Lunch Money an email to buy this one?'});
+document.getElementById('m-no').addEventListener('click',()=>dlg.close());
+nameIn.addEventListener('input',()=>document.getElementById('m-err').textContent='');
+step2.addEventListener('submit',e=>{
+  e.preventDefault();
+  const who=nameIn.value.trim();
+  if(!who){document.getElementById('m-err').textContent='Please enter your name.';nameIn.focus();return}
+  const {name,p,isS}=current;
+  const subject=isS?`Question about ornament ${name} - ${who}`:`Order: ornament ${name} (R${p}) - ${who}`;
+  const body=isS
+    ?`Hi Lunch Money,\n\nI saw ornament ${name} has sold. Do you have anything similar?\n\nThanks,\n${who}`
+    :`Hi Lunch Money,\n\nI'd like to buy ornament ${name} (R${p}).\n\nPlease let me know how to pay and arrange collection or Pudo delivery.\n\nThanks,\n${who}`;
+  window.location.href=`mailto:${EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  setTimeout(()=>dlg.close(),400);
+});
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
 }
 </script>
 </body>
